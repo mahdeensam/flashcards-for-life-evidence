@@ -1,0 +1,101 @@
+
+> test
+> node --test tests/*.test.mjs
+
+✔ 31. column names and order match the protocol schema and the analysis example file (2183.648375ms)
+✔ 31. types, ranges and NA encoding (0.673708ms)
+✔ 32. hand-computed fixture: 3 consented students x 6 items; decliner and pending absent (2.039958ms)
+✔ a test taken before anchor + 28 is not primary-eligible and reviews due on/after the test date are not counted (37.091875ms)
+✔ student seed follows the protocol formula HMAC-SHA256(master, site:pid) (1.969583ms)
+✔ determinism: same inputs give the same assignment; input order does not matter (2.105834ms)
+✔ balance: |spaced - standard| <= 1 for every student-unit, exact half for even units (227.344125ms)
+✔ odd units: the odd item is the last in rank order and its condition is ~50/50 across students (66.549416ms)
+✔ ~50% Spaced per item across students; chi-square does not reject uniformity (277.099375ms)
+✔ a single-item unit is decided by the odd bit alone (0.133209ms)
+✔ recompute matches; tampering and a wrong seed are detected (480.69425ms)
+✔ verify_randomization CLI: exit 0 on a correct dump, 1 on a mismatch or a wrong published hash (222.398959ms)
+(node:8694) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 18. research reminders give the due Spaced count only: no points, daily goal, new-card count or card text (0.940667ms)
+✔ nothing due and nothing to start -> no email (0.071833ms)
+✔ Learn-pass nudge is identical for every student (0.1215ms)
+✔ the Edge Function branches on research_mode, logs every send, and keeps quiet weekends and the weekly cap (1.137041ms)
+▶ Privacy and RLS
+  ✔ 1. a student cannot read any research.* or research_private.* table (16.985417ms)
+  ✔ 1b. anon cannot read research tables either (12.469041ms)
+  ✔ 2. a teacher cannot read research tables; study_key_export errors (14.915459ms)
+  ✔ 2b. internal research functions are not callable by clients (1.230333ms)
+  ✔ 3. a custodian can export keys for their own site only, and it is audited (9.518042ms)
+  ✔ 3b. course staff cannot be made key custodian (0.916084ms)
+  ✔ 4. in a research-mode course a student sees only themselves and staff (2.469709ms)
+  ✔ 4b. ordinary (non-research) courses are unchanged (9.073ms)
+  ✔ 5. inst_leaderboard errors in research mode; leaderboard_on cannot be turned on (2.393708ms)
+  ✔ 5b. points, inst_reviews and inst_progress writes are blocked in research mode (C7, C11) (3.250125ms)
+  ✔ 6. study_dashboard suppresses cells under 5 and has no per-student rows (80.622583ms)
+  ✔ 7. research_export_v1 (and every admin function) is denied to authenticated and anon (26.520959ms)
+  ✔ 8. a non-consenter (Option A) appears in no export row, though randomised (17.667083ms)
+  ✔ pids are random, site-prefixed and not derived from the account (4.687333ms)
+✔ Privacy and RLS (2217.762541ms)
+▶ Randomisation
+  ✔ 9. |spaced - standard| <= 1 for every student-unit (odd and even unit sizes) (24.95025ms)
+  ✔ 10. offline recomputation from the master seed matches 100% (379.553125ms)
+  ✔ 10b. the odd item and the log agree with the reference implementation (3.79875ms)
+  ✔ 11. assignments are append-only, even for the database owner (1.971292ms)
+  ✔ 11b. calling study_open_unit twice does not change assignments (14.91225ms)
+  ✔ 12. per-item Spaced share has mean ~0.5; chi-square does not reject (diagnostic) (16.069958ms)
+  ✔ 13. a student who joins after release + late_join_days gets no assignment for that unit (21.336583ms)
+  ✔ randomisation refuses to run without a master seed (815.644792ms)
+✔ Randomisation (3643.619792ms)
+▶ Schedule and reminders
+  ✔ 14. first Learn view of a Spaced card creates 4 rows at anchor + {1,3,7,14}, local date at a time-zone boundary (18.718375ms)
+  ✔ 15. a Standard card never has schedule rows, never appears in study_today, never counts in reminders (50.456708ms)
+  ✔ 16. a rating of 'again' does not change any due date (14.422833ms)
+  ✔ 17. a late review inside the window completes it; after window_end it is free study (5.414083ms)
+  ✔ 18. reminder due counts are Spaced-only and reminder events are logged (7.246166ms)
+✔ Schedule and reminders (843.10025ms)
+▶ Test mode
+  ✔ 25. study_schedule_test refuses opens_at < released_at + 14 + 14 days (4.650959ms)
+  ✔ 20. study_test_start before opens_at, after closes_at, or after submitting -> error (6.5065ms)
+  ✔ 21/22. answers after the limit time out; nothing before submit reveals correctness or the key (13.554083ms)
+  ✔ 23. after submit, answers and keys are shown; re-entry is refused (4.089916ms)
+  ✔ 24. the scoring queue shows no pid, name or condition; final_correct = coalesce(human, auto) (4.870916ms)
+  ✔ non-consenters can take the test as a course activity, but no responses are kept (17.069875ms)
+  ✔ course-quiz import is custodian-only, validated and audited (14.235ms)
+✔ Test mode (898.660916ms)
+▶ Consent and withdrawal
+  ✔ 26. with no consent decision there are no events other than consent_shown, no study access and no export rows (14.111208ms)
+  ✔ 27. age_18 = false -> ineligible, with no research data (21.528416ms)
+  ✔ consent checks: current document version, enrollment open, typed name for model B (17.391792ms)
+  ✔ units opened before a later consent are excluded from the export (29.251875ms)
+  ✔ 28. withdraw with deletion removes events, responses and imports; export omits the pid; consent rows kept (21.126917ms)
+  ✔ withdraw keeping data: export keeps the pid, nothing after withdrawal is counted (24.40125ms)
+  ✔ 29. account deletion: user_id becomes NULL, account_deleted is logged, export still works (15.071958ms)
+  ✔ 30. close + unlink: no user_id left in research.*, typed_name null, non-participants purged (8.813417ms)
+✔ Consent and withdrawal (917.8995ms)
+▶ Integrity
+  ✔ 33. deleting, adding or moving a card in a locked unit errors; editing logs deck_edit_after_lock (8.795041ms)
+  ✔ 33b. the institution of a study cannot be deleted by its admin (0.849916ms)
+  ✔ 34. research_mode cannot be turned off (or on) by an institution admin (3.382083ms)
+  ✔ release-by rule: a unit cannot be locked later than 35 days before the last test day (15.756625ms)
+  ✔ the staging clock cannot be moved in production (778.941584ms)
+✔ Integrity (1548.198333ms)
+✔ the DB's daily due list matched the independent model for every student on every day (11155.280917ms)
+✔ every export cell equals the model (scheduled, completed, test result and date, last exposure) (675.073375ms)
+✔ balance and offline verification hold for every student-unit in the term (17.514834ms)
+✔ Option B non-consenters and late joiners have no assignments; everything was scheduled for them (1.223292ms)
+✔ research events exist only for research activity; reminders were logged for consented students only (2.816875ms)
+✔ close and unlink at the end of the term; the export is unchanged (1265.602125ms)
+✔ consent gate: info sheet, 18+ attestation, two equal choices, consent_shown logged once (7.076542ms)
+✔ home (consented): today's count, units, tests; no condition, schedule or gamification text (57.87825ms)
+✔ Learn session: rating buttons carry no next-due hint or points; ratings go to study_learn_view (14.333333ms)
+✔ test mode: one item, a timer, no key or correctness before submit; answers and key after (3.761625ms)
+✔ staff view: course-level table with suppressed cells, no per-student rows (1.08075ms)
+ℹ tests 74
+ℹ suites 6
+ℹ pass 74
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23232.809833
+npm test  37.37s user 1.70s system 166% cpu 23.524 total

@@ -1,0 +1,86 @@
+File:    tests/simulation.test.mjs
+Commit:  9778288 (research-mode branch); commits touching this file, oldest first: 18f12af 2026-10-29
+Lines:   1-80
+Purpose: Two simulated sites checked day by day against an independent protocol model
+Extracted read-only on 2026-12-12 with: git show <commit>:tests/simulation.test.mjs | sed -n '1,80p'
+------------------------------------------------------------------------
+     1	// Synthetic end-to-end term (V3-06 "synthetic end-to-end test").
+     2	// Two sites, a whole term walked day by day on a time-compressed staging clock, against the real
+     3	// migrations in a local in-process Postgres (no network). Students behave stochastically
+     4	// (seeded PRNG). An independent JavaScript model of the protocol (fixed 1/3/7/14 offsets,
+     5	// windows, consent rules) predicts every student's due list every day and every export cell;
+     6	// the database must agree exactly.
+     7	import { test, before } from "node:test";
+     8	import assert from "node:assert/strict";
+     9	import { makeDb, MASTER_SEED_HEX } from "./helpers/db.mjs";
+    10	import { masterSeedFromHex, verifyAssignments } from "../tools/randomizer.mjs";
+    11	import { toCsv, EXPORT_V1_COLUMNS } from "../tools/export.mjs";
+    12	
+    13	const OFF = [1, 3, 7, 14];
+    14	const LAST_DAY = 50;
+    15	function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    16	const rand = rng(20261029);
+    17	const pick = arr => arr[Math.floor(rand() * arr.length)];
+    18	
+    19	const SITES = [
+    20	  { code: "A", type: "university", tz: "America/New_York", option: "A", students: 36,
+    21	    units: [{ code: "1", n: 10, rel: 0 }, { code: "2", n: 9, rel: 7 }, { code: "3", n: 12, rel: 14 }] },
+    22	  { code: "B", type: "clinical", tz: "America/Chicago", option: "B", students: 14,
+    23	    units: [{ code: "1", n: 8, rel: 0 }, { code: "2", n: 7, rel: 7 }] }
+    24	];
+    25	
+    26	let db;
+    27	const world = { sites: [], students: [], checks: { todayCompared: 0, dueCountsCompared: 0 } };
+    28	
+    29	// ---------- the independent model ----------
+    30	function windows(anchor) {
+    31	  return OFF.map((o, k) => ({ k: k + 1, due: anchor + o, end: k < 3 ? anchor + OFF[k + 1] - 1 : anchor + o + 3 }));
+    32	}
+    33	function modelToday(st, day) {
+    34	  const out = [];
+    35	  for (const it of Object.values(st.items)) {
+    36	    if (!it.scheduled) continue;
+    37	    for (const w of it.windows) if (!it.done[w.k] && w.due <= day && day <= w.end) out.push(it.card);
+    38	  }
+    39	  return out.sort();
+    40	}
+    41	const isResearchNow = st => st.state === "consented";
+    42	
+    43	before(async () => {
+    44	  db = await makeDb();
+    45	  for (const cfg of SITES) {
+    46	    await db.setDay(0, { tz: cfg.tz, hour: 8 });
+    47	    const site = await db.makeStudySite({ siteCode: cfg.code, siteType: cfg.type, tz: cfg.tz, option: cfg.option });
+    48	    site.cfg = cfg;
+    49	    site.units = [];
+    50	    for (const u of cfg.units) site.units.push({ ...u, ...(await db.makeDeck(site, `${cfg.code}-U${u.code}`, u.n)) });
+    51	    site.D = {};
+    52	    for (let d = 0; d <= LAST_DAY + 5; d++) site.D[d] = await db.localDate(site, d);
+    53	    world.sites.push(site);
+    54	    for (let i = 0; i < cfg.students; i++) {
+    55	      const r = rand();
+    56	      world.students.push({
+    57	        site, i, uid: null, joinDay: i === 0 ? 10 : 0,                 // student 0 joins late (after unit 1 release + 7)
+    58	        plan: i === 1 ? "ineligible" : r < 0.78 ? "consent" : "decline",
+    59	        withdraw: i === 2 ? { day: 20, keep: false } : i === 3 ? { day: 25, keep: true } : null,
+    60	        adherence: pick([0.95, 0.75, 0.4, 0.1]), lag: pick([0, 0, 1, 2]),
+    61	        state: "none", items: {}, units: {}, testDay: {}, test: {}
+    62	      });
+    63	    }
+    64	  }
+    65	
+    66	  for (let day = 0; day <= LAST_DAY; day++) {
+    67	    for (const site of world.sites) {
+    68	      await db.setDay(day, { tz: site.cfg.tz, hour: 9 });
+    69	      // releases (09:00) and the delayed tests (open at release + 28 days, one week window)
+    70	      for (const u of site.units) if (u.rel === day) {
+    71	        await db.lockUnit(site, u, u.code);
+    72	        const rel = (await db.admin(`select released_at from research.units where deck_id = $1`, [u.deck]))[0].released_at;
+    73	        const plus = d => new Date(new Date(rel).getTime() + d * 864e5).toISOString();
+    74	        u.test = await db.rpc(site.teacher, "study_schedule_test", [u.deck, plus(28), plus(35), 60, "typed", "platform"]);
+    75	        u.backs = Object.fromEntries((await db.admin(`select id, back from public.inst_cards where deck_id = $1`, [u.deck])).map(r => [r.id, r.back]));
+    76	      }
+    77	      await db.setDay(day, { tz: site.cfg.tz, hour: 14 });
+    78	      for (const st of world.students.filter(s => s.site === site)) {
+    79	        // join and decide
+    80	        if (st.joinDay === day && !st.uid) {

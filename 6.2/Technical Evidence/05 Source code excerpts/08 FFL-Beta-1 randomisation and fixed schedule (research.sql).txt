@@ -1,0 +1,122 @@
+File:    supabase/research.sql
+Commit:  9778288 (research-mode branch); commits touching this file, oldest first: ada3815 2026-10-29, 18f12af 2026-10-29
+Lines:   405-520
+Purpose: research.randomize (HMAC-seeded, unit-stratified 50/50 split) and research.make_schedule (anchor + 1, 3, 7, 14 days)
+Extracted read-only on 2026-12-12 with: git show <commit>:supabase/research.sql | sed -n '405,520p'
+------------------------------------------------------------------------
+   405	  return m;
+   406	end $$;
+   407	
+   408	-- ---------------------------------------------------------------
+   409	-- Randomisation (protocol §5.2). Exactly mirrored by tools/randomizer.mjs.
+   410	--   seed_s  = HMAC-SHA256(master_seed, site_code || ':' || student_pid)
+   411	--   order   = items of the unit sorted ascending by HMAC-SHA256(seed_s, item_id::text) (bytewise; ties by item_id)
+   412	--   first floor(n/2) -> spaced, next floor(n/2) -> standard
+   413	--   odd n   -> last item: spaced iff (byte 0 of HMAC-SHA256(seed_s, 'odd:' || unit_id::text)) & 1 = 1
+   414	-- ---------------------------------------------------------------
+   415	create or replace function research.randomize(p_pid text, p_deck uuid) returns void
+   416	language plpgsql security definer set search_path = public, research, extensions, pg_temp as $$
+   417	declare s research.sites; u research.units; m research.members; seed bytea; n int; half int; v_odd uuid; v_odd_cond text;
+   418	begin
+   419	  select * into u from research.units where deck_id = p_deck;
+   420	  if not found then raise exception 'Unit not locked'; end if;
+   421	  if exists (select 1 from research.assignments where student_pid = p_pid and deck_id = p_deck) then return; end if;
+   422	  select * into s from research.sites where id = u.site_id;
+   423	  select * into m from research.members where student_pid = p_pid and site_id = s.id;
+   424	  if not found then raise exception 'Unknown participant'; end if;
+   425	  seed := research.student_seed(s.site_code, p_pid);
+   426	  n := cardinality(u.card_ids); half := n / 2;
+   427	  v_odd_cond := case when get_byte(research.order_key(seed, 'odd:' || p_deck::text), 0) & 1 = 1 then 'spaced' else 'standard' end;
+   428	
+   429	  insert into research.assignments (site_id, student_pid, user_id, card_id, deck_id, condition, student_seed_sha256, assigned_at)
+   430	  select s.id, p_pid, m.user_id, o.card_id, p_deck,
+   431	         case when o.r <= half then 'spaced' when o.r <= 2 * half then 'standard' else v_odd_cond end,
+   432	         encode(extensions.digest(seed, 'sha256'), 'hex'), research.clock()
+   433	    from (select c as card_id,
+   434	                 row_number() over (order by research.order_key(seed, c::text), c::text) as r
+   435	            from unnest(u.card_ids) c) o;
+   436	
+   437	  if n % 2 = 1 then
+   438	    select c into v_odd from unnest(u.card_ids) c order by research.order_key(seed, c::text) desc, c::text desc limit 1;
+   439	  end if;
+   440	  insert into research.randomization_log (site_id, student_pid, deck_id, n_items, n_spaced, n_standard, odd_item, odd_condition,
+   441	                                          algo_version, student_seed_sha256)
+   442	  select s.id, p_pid, p_deck, n,
+   443	         count(*) filter (where condition = 'spaced'), count(*) filter (where condition = 'standard'),
+   444	         v_odd, case when n % 2 = 1 then v_odd_cond end,
+   445	         'hmac-sha256-v1', encode(extensions.digest(seed, 'sha256'), 'hex')
+   446	    from research.assignments where student_pid = p_pid and deck_id = p_deck;
+   447	end $$;
+   448	
+   449	-- 4 schedule rows for one item, anchored at p_anchor (offsets from the anchor, not gaps)
+   450	create or replace function research.make_schedule(p_site uuid, p_pid text, p_card uuid, p_deck uuid,
+   451	                                                  p_anchor timestamptz, p_operational boolean) returns void
+   452	language plpgsql security definer set search_path = public, research, pg_temp as $$
+   453	declare off int[]; d0 date;
+   454	begin
+   455	  select offsets into off from research.sites where id = p_site;
+   456	  d0 := research.local_date(p_site, p_anchor);
+   457	  insert into research.schedule (student_pid, card_id, deck_id, review_no, anchor_at, due_on, window_end, operational_only)
+   458	  select p_pid, p_card, p_deck, k, p_anchor, d0 + off[k],
+   459	         case when k < 4 then d0 + off[k + 1] - 1 else d0 + off[k] + 3 end,
+   460	         p_operational
+   461	    from generate_series(1, 4) k
+   462	  on conflict do nothing;
+   463	end $$;
+   464	
+   465	-- ---------------------------------------------------------------
+   466	-- Integrity: locked units
+   467	-- ---------------------------------------------------------------
+   468	create or replace function research.guard_locked_cards() returns trigger
+   469	language plpgsql security definer set search_path = public, research, pg_temp as $$
+   470	declare u research.units;
+   471	begin
+   472	  if tg_op in ('UPDATE', 'DELETE') then
+   473	    select * into u from research.units where deck_id = old.deck_id;
+   474	  end if;
+   475	  if not found and tg_op in ('INSERT', 'UPDATE') then
+   476	    select * into u from research.units where deck_id = new.deck_id;
+   477	  end if;
+   478	  if u.deck_id is null then return coalesce(new, old); end if;
+   479	  if tg_op in ('INSERT', 'DELETE') or new.deck_id is distinct from old.deck_id then
+   480	    raise exception 'This unit is locked for the study: cards cannot be added, removed or moved';
+   481	  end if;
+   482	  if new.front is distinct from old.front or new.back is distinct from old.back then
+   483	    insert into research.events (site_id, student_pid, card_id, event_type, server_ts, payload)
+   484	    values (u.site_id, 'STAFF', new.id, 'deck_edit_after_lock', research.clock(),
+   485	            jsonb_build_object('by', auth.uid(), 'old_front', old.front, 'new_front', new.front, 'old_back', old.back, 'new_back', new.back));
+   486	  end if;
+   487	  return new;
+   488	end $$;
+   489	drop trigger if exists inst_cards_locked on public.inst_cards;
+   490	create trigger inst_cards_locked before insert or update or delete on public.inst_cards
+   491	  for each row execute function research.guard_locked_cards();
+   492	
+   493	-- Course join time on the study clock (for the late-join rule; equals joined_at in production)
+   494	alter table public.institution_members add column if not exists study_joined_at timestamptz;
+   495	create or replace function research.stamp_study_join() returns trigger
+   496	language plpgsql security definer set search_path = public, research, pg_temp as $$
+   497	begin
+   498	  if public.is_research_inst(new.institution_id) then new.study_joined_at := research.clock(); end if;
+   499	  return new;
+   500	end $$;
+   501	drop trigger if exists institution_members_study_join on public.institution_members;
+   502	create trigger institution_members_study_join before insert on public.institution_members
+   503	  for each row execute function research.stamp_study_join();
+   504	
+   505	-- Account deletion: research rows keep the pid, user_id becomes NULL (FKs), and an event is logged
+   506	create or replace function research.on_auth_user_delete() returns trigger
+   507	language plpgsql security definer set search_path = public, research, pg_temp as $$
+   508	begin
+   509	  insert into research.events (site_id, student_pid, event_type, server_ts)
+   510	  select m.site_id, m.student_pid, 'account_deleted', research.clock() from research.members m where m.user_id = old.id;
+   511	  return old;
+   512	end $$;
+   513	drop trigger if exists research_on_auth_user_delete on auth.users;
+   514	create trigger research_on_auth_user_delete before delete on auth.users
+   515	  for each row execute function research.on_auth_user_delete();
+   516	
+   517	-- ===============================================================
+   518	-- Student RPCs (granted to authenticated). None returns a pid or a condition.
+   519	-- ===============================================================
+   520	

@@ -1,0 +1,107 @@
+File:    supabase/functions/review-reminders/index.ts
+Commit:  a5f4eb0 (main); commits touching this file, oldest first: d637ee0 2026-10-27, e24e4ad 2026-10-28
+Lines:   40-140
+Purpose: Local-time reminder hour, due-card digest and the hourly handler
+Extracted read-only on 2026-12-12 with: git show <commit>:supabase/functions/review-reminders/index.ts | sed -n '40,140p'
+------------------------------------------------------------------------
+    40	  timezone: string;
+    41	  last_reminder_on: string | null;
+    42	};
+    43	
+    44	function localNow(tz: string) {
+    45	  let zone = tz;
+    46	  try { new Intl.DateTimeFormat("en-US", { timeZone: zone }); } catch { zone = "UTC"; }
+    47	  const parts = Object.fromEntries(
+    48	    new Intl.DateTimeFormat("en-CA", {
+    49	      timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
+    50	    }).formatToParts(new Date()).map((p) => [p.type, p.value]),
+    51	  );
+    52	  const weekday = new Date(new Date().toLocaleString("en-US", { timeZone: zone })).getDay();
+    53	  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), weekday };
+    54	}
+    55	
+    56	const esc = (s: string) =>
+    57	  String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    58	
+    59	function emailHtml(count: number, fronts: string[], opts: { title?: string; view?: string; kicker?: string } = {}) {
+    60	  const link = SITE_URL ? `${SITE_URL}/?view=${opts.view || "review"}` : "";
+    61	  const items = fronts.map((f) =>
+    62	    `<tr><td style="padding:10px 14px;border-bottom:1px solid #eceef5;font-size:15px;color:#151826">${esc(f)}</td></tr>`
+    63	  ).join("");
+    64	  const more = count > fronts.length ? `<p style="margin:12px 0 0;color:#5e6679;font-size:13px">and ${count - fronts.length} more</p>` : "";
+    65	  return `<!doctype html><html><body style="margin:0;background:#f5f6fc;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+    66	  <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
+    67	    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e3e6f0">
+    68	      <tr><td style="background:linear-gradient(135deg,#7c6cff,#b46cff,#ff6fae);padding:28px 28px 24px;color:#ffffff">
+    69	        <div style="font-size:13px;font-weight:700;opacity:.9;letter-spacing:.04em;text-transform:uppercase">${esc(opts.kicker || "Flashcards for Life")}</div>
+    70	        <div style="font-size:26px;font-weight:800;margin-top:6px">${esc(opts.title || `${count} card${count === 1 ? "" : "s"} ready for review`)}</div>
+    71	      </td></tr>
+    72	      <tr><td style="padding:24px 28px">
+    73	        <p style="margin:0 0 16px;color:#5e6679;font-size:15px">A few minutes now keeps them in your memory for good.</p>
+    74	        <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #eceef5;border-radius:12px;border-collapse:separate">${items}</table>
+    75	        ${more}
+    76	        ${link ? `<p style="margin:24px 0 4px"><a href="${link}" style="display:inline-block;background:#6c5cf5;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 24px;border-radius:12px">Start review</a></p>` : ""}
+    77	      </td></tr>
+    78	      <tr><td style="padding:16px 28px 24px;color:#8e96ab;font-size:12px">You get this because email reminders are on in your review settings. You can turn them off there anytime.</td></tr>
+    79	    </table>
+    80	  </td></tr></table></body></html>`;
+    81	}
+    82	
+    83	async function sendDigest(userId: string, opts: { test?: boolean } = {}) {
+    84	  const { data: due, count, error } = await db.from("cards")
+    85	    .select("front, front_img", { count: "exact" })
+    86	    .eq("user_id", userId).eq("sr_on", true).eq("sr_done", false)
+    87	    .lte("due_at", new Date().toISOString())
+    88	    .order("due_at", { ascending: true }).limit(10);
+    89	  if (error) throw error;
+    90	  const n = count ?? 0;
+    91	  if (!n && !opts.test) return { sent: false, reason: "nothing due" };
+    92	
+    93	  const { data: u, error: uErr } = await db.auth.admin.getUserById(userId);
+    94	  if (uErr || !u?.user?.email) throw uErr ?? new Error("No email for user");
+    95	
+    96	  const fronts = (due ?? []).map((c) => (c.front || "").split("\n")[0] || (c.front_img ? "Image card" : "Untitled"));
+    97	  const subject = n
+    98	    ? `${n} flashcard${n === 1 ? "" : "s"} ready for review`
+    99	    : "Test: your review reminders are working";
+   100	  const html = n ? emailHtml(n, fronts)
+   101	    : emailHtml(0, ["Nothing is due right now. When cards are due, they will be listed here."]).replace("0 cards ready for review", "Reminders are working");
+   102	
+   103	  const res = await fetch("https://api.resend.com/emails", {
+   104	    method: "POST",
+   105	    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+   106	    body: JSON.stringify({ from: FROM_EMAIL, to: [u.user.email], subject, html }),
+   107	  });
+   108	  if (!res.ok) throw new Error(`Resend: ${res.status} ${await res.text()}`);
+   109	  return { sent: true, email: u.user.email, due: n };
+   110	}
+   111	
+   112	Deno.serve(async (req) => {
+   113	  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+   114	  if (!RESEND_API_KEY) return json({ error: "RESEND_API_KEY is not set" }, 500);
+   115	
+   116	  // 1) Hourly run from pg_cron
+   117	  if (CRON_SECRET && req.headers.get("x-cron-secret") === CRON_SECRET) {
+   118	    const { data: rows, error } = await db.from("user_settings")
+   119	      .select("user_id, email_reminders, reminder_hour, timezone, last_reminder_on")
+   120	      .eq("email_reminders", true);
+   121	    if (error) return json({ error: error.message }, 500);
+   122	
+   123	    let sent = 0;
+   124	    const errors: string[] = [];
+   125	    for (const s of (rows ?? []) as Settings[]) {
+   126	      const { date, hour } = localNow(s.timezone);
+   127	      if (hour !== s.reminder_hour || s.last_reminder_on === date) continue;
+   128	      try {
+   129	        const r = await sendDigest(s.user_id);
+   130	        // mark the day as handled either way, so we check each user once per day
+   131	        await db.from("user_settings").update({ last_reminder_on: date }).eq("user_id", s.user_id);
+   132	        if (r.sent) sent++;
+   133	      } catch (e) {
+   134	        errors.push(`${s.user_id}: ${(e as Error).message}`);
+   135	      }
+   136	    }
+   137	    // institution class reminders, following each institution's own rules
+   138	    let classSent = 0;
+   139	    const { data: insts } = await db.from("institutions")
+   140	      .select("id, name, timezone, reminder_hour, quiet_weekends, max_reminders_week, daily_goal")

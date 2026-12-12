@@ -1,0 +1,53 @@
+snapshot,file,language,component,counted_in_5920,non_blank_lines,total_lines
+a5f4eb0 (main),.github/workflows/deploy.yml,YAML,Excluded: deployment configuration,excluded,24,29
+a5f4eb0 (main),.gitignore,other,Excluded: configuration,excluded,6,6
+a5f4eb0 (main),LICENSE,other,Excluded: licence text,excluded,4,5
+a5f4eb0 (main),README.md,Markdown,Excluded: documentation,excluded,32,44
+a5f4eb0 (main),SETUP.md,Markdown,Excluded: documentation,excluded,102,145
+a5f4eb0 (main),css/styles.css,CSS,Visual design (CSS),counted,1344,1425
+a5f4eb0 (main),design/app-icon.html,HTML,Excluded: image templates for icons and link preview,excluded,6,6
+a5f4eb0 (main),design/og-image.html,HTML,Excluded: image templates for icons and link preview,excluded,74,78
+a5f4eb0 (main),favicon.svg,SVG,Excluded: icon,excluded,16,16
+a5f4eb0 (main),index.html,HTML,Learner app and landing page,counted,660,699
+a5f4eb0 (main),js/app.js,JavaScript,Learner app and landing page,counted,1793,1860
+a5f4eb0 (main),js/config.js,JavaScript,Learner app and landing page,counted,7,7
+a5f4eb0 (main),js/fx.js,JavaScript,Landing page effects and research charts,counted,103,108
+a5f4eb0 (main),js/research.js,JavaScript,Landing page effects and research charts,counted,196,208
+a5f4eb0 (main),js/scene3d.js,JavaScript,Landing page effects and research charts,counted,246,266
+a5f4eb0 (main),js/schools.js,JavaScript,Schools module,counted,892,909
+a5f4eb0 (main),offline/index.html,HTML,Excluded: older offline-only version kept for exporting old cards,excluded,1224,1277
+a5f4eb0 (main),privacy.html,HTML,Excluded: legal page,excluded,78,87
+a5f4eb0 (main),site.webmanifest,JSON,Excluded: configuration,excluded,14,14
+a5f4eb0 (main),supabase/functions/review-reminders/index.ts,TypeScript,Reminder system,counted,179,195
+a5f4eb0 (main),supabase/reminders_cron.sql,SQL,Reminder system,counted,24,28
+a5f4eb0 (main),supabase/schema.sql,SQL,Core database and security,counted,126,141
+a5f4eb0 (main),supabase/schools.sql,SQL,Schools module,counted,350,381
+a5f4eb0 (main),terms.html,HTML,Excluded: legal page,excluded,64,74
+9778288 (research-mode),.github/workflows/deploy.yml,YAML,Continuous integration,added non-blank lines vs a5f4eb0,1,
+9778288 (research-mode),.github/workflows/test.yml,YAML,Continuous integration,added non-blank lines vs a5f4eb0,15,
+9778288 (research-mode),README.md,Markdown,Documentation,added non-blank lines vs a5f4eb0,5,
+9778288 (research-mode),consent/TEMPLATE-infosheet.html,HTML,"Study client (consent, learn, review, timed test, staff tools)",added non-blank lines vs a5f4eb0,9,
+9778288 (research-mode),css/styles.css,CSS,"Other changes (styles, privacy page, markup)",added non-blank lines vs a5f4eb0,27,
+9778288 (research-mode),docs/DEPLOY-CHECKLIST.md,Markdown,Documentation,added non-blank lines vs a5f4eb0,92,
+9778288 (research-mode),docs/research-mode-STATUS.md,Markdown,Documentation,added non-blank lines vs a5f4eb0,95,
+9778288 (research-mode),index.html,HTML,"Other changes (styles, privacy page, markup)",added non-blank lines vs a5f4eb0,1,
+9778288 (research-mode),js/schools.js,JavaScript,Schools module research-mode guards,added non-blank lines vs a5f4eb0,37,
+9778288 (research-mode),js/study.js,JavaScript,"Study client (consent, learn, review, timed test, staff tools)",added non-blank lines vs a5f4eb0,429,
+9778288 (research-mode),package-lock.json,JSON,Excluded: data fixture or package metadata,excluded,20,
+9778288 (research-mode),package.json,JSON,Excluded: data fixture or package metadata,excluded,12,
+9778288 (research-mode),privacy.html,HTML,"Other changes (styles, privacy page, markup)",added non-blank lines vs a5f4eb0,13,
+9778288 (research-mode),supabase/functions/review-reminders/index.ts,TypeScript,Research reminders,added non-blank lines vs a5f4eb0,35,
+9778288 (research-mode),supabase/functions/review-reminders/research.ts,TypeScript,Research reminders,added non-blank lines vs a5f4eb0,20,
+9778288 (research-mode),supabase/research.sql,SQL,"Research database (schema, security, randomisation, schedule, test mode, export)",added non-blank lines vs a5f4eb0,1366,
+9778288 (research-mode),supabase/schools.sql,SQL,Schools module research-mode guards,added non-blank lines vs a5f4eb0,47,
+9778288 (research-mode),tests/export.test.mjs,JavaScript (Node),Automated tests and test harness,added non-blank lines vs a5f4eb0,127,
+9778288 (research-mode),tests/fixtures/SIMULATED_example_export.csv,other,Excluded: data fixture or package metadata,excluded,4801,
+9778288 (research-mode),tests/helpers/db.mjs,JavaScript (Node),Automated tests and test harness,added non-blank lines vs a5f4eb0,135,
+9778288 (research-mode),tests/randomizer.test.mjs,JavaScript (Node),Automated tests and test harness,added non-blank lines vs a5f4eb0,107,
+9778288 (research-mode),tests/reminders.test.mjs,JavaScript (Node),Automated tests and test harness,added non-blank lines vs a5f4eb0,34,
+9778288 (research-mode),tests/research_acceptance.test.mjs,JavaScript (Node),Automated tests and test harness,added non-blank lines vs a5f4eb0,631,
+9778288 (research-mode),tests/simulation.test.mjs,JavaScript (Node),Automated tests and test harness,added non-blank lines vs a5f4eb0,229,
+9778288 (research-mode),tests/study_ui.test.mjs,JavaScript (Node),Automated tests and test harness,added non-blank lines vs a5f4eb0,116,
+9778288 (research-mode),tools/export.mjs,JavaScript (Node),"Randomiser, verifier and export tools",added non-blank lines vs a5f4eb0,74,
+9778288 (research-mode),tools/randomizer.mjs,JavaScript (Node),"Randomiser, verifier and export tools",added non-blank lines vs a5f4eb0,73,
+9778288 (research-mode),tools/verify_randomization.mjs,JavaScript (Node),"Randomiser, verifier and export tools",added non-blank lines vs a5f4eb0,49,

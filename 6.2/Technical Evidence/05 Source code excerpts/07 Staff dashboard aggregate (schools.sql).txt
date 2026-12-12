@@ -1,0 +1,56 @@
+File:    supabase/schools.sql
+Commit:  a5f4eb0 (main); commits touching this file, oldest first: e24e4ad 2026-10-28
+Lines:   332-381
+Purpose: inst_dashboard: course-level activity for staff
+Extracted read-only on 2026-12-12 with: git show <commit>:supabase/schools.sql | sed -n '332,381p'
+------------------------------------------------------------------------
+   332	create or replace function public.inst_dashboard(inst uuid)
+   333	returns json language plpgsql stable security definer set search_path = public as $$
+   334	declare tz text; today date; result json;
+   335	begin
+   336	  if not public.is_inst_staff(inst) then raise exception 'Only teachers and admins can view the dashboard'; end if;
+   337	  select coalesce(timezone, 'UTC') into tz from public.institutions where id = inst;
+   338	  today := (now() at time zone tz)::date;
+   339	  select json_build_object(
+   340	    'kpis', (select json_build_object(
+   341	        'members', (select count(*) from public.institution_members where institution_id = inst),
+   342	        'students', (select count(*) from public.institution_members where institution_id = inst and role = 'student'),
+   343	        'active_7d', (select count(distinct user_id) from public.inst_reviews where institution_id = inst and created_at > now() - interval '7 days'),
+   344	        'reviews_7d', (select count(*) from public.inst_reviews where institution_id = inst and rating <> 'goal' and created_at > now() - interval '7 days'),
+   345	        'reviews_today', (select count(*) from public.inst_reviews where institution_id = inst and rating <> 'goal' and (created_at at time zone tz)::date = today),
+   346	        'accuracy_7d', (select round(100.0 * count(*) filter (where rating in ('good','easy')) / nullif(count(*), 0))
+   347	                          from public.inst_reviews where institution_id = inst and rating <> 'goal' and created_at > now() - interval '7 days'),
+   348	        'cards', (select count(*) from public.inst_cards where institution_id = inst),
+   349	        'decks', (select count(*) from public.inst_decks where institution_id = inst))),
+   350	    'activity', (select coalesce(json_agg(json_build_object('day', d, 'reviews', coalesce(x.n, 0), 'active', coalesce(x.a, 0)) order by d), '[]'::json)
+   351	        from generate_series(today - 13, today, interval '1 day') as d
+   352	        left join (select (created_at at time zone tz)::date as day, count(*) filter (where rating <> 'goal') as n, count(distinct user_id) as a
+   353	                     from public.inst_reviews where institution_id = inst and created_at > now() - interval '15 days' group by 1) x on x.day = d::date),
+   354	    'members', (select coalesce(json_agg(row_to_json(mm) order by mm.points_week desc), '[]'::json) from (
+   355	        select im.user_id, im.display_name, im.role, im.joined_at,
+   356	               coalesce((select sum(points) from public.inst_reviews r where r.institution_id = inst and r.user_id = im.user_id and r.created_at > now() - interval '7 days'), 0) as points_week,
+   357	               coalesce((select sum(points) from public.inst_reviews r where r.institution_id = inst and r.user_id = im.user_id), 0) as points_total,
+   358	               (select count(*) from public.inst_reviews r where r.institution_id = inst and r.user_id = im.user_id and r.rating <> 'goal' and r.created_at > now() - interval '7 days') as reviews_week,
+   359	               (select max(created_at) from public.inst_reviews r where r.institution_id = inst and r.user_id = im.user_id) as last_active,
+   360	               (select count(*) from public.inst_progress p where p.institution_id = inst and p.user_id = im.user_id and not p.done and p.due_at <= now()) as overdue,
+   361	               (select count(*) from public.inst_progress p where p.institution_id = inst and p.user_id = im.user_id and p.done) as mastered,
+   362	               (select count(*) from public.inst_progress p where p.institution_id = inst and p.user_id = im.user_id) as started
+   363	          from public.institution_members im where im.institution_id = inst) mm),
+   364	    'decks', (select coalesce(json_agg(row_to_json(dd) order by dd.created_at), '[]'::json) from (
+   365	        select d.id, d.title, d.color, d.due_date, d.created_at,
+   366	               (select count(*) from public.inst_cards c where c.deck_id = d.id) as cards,
+   367	               (select count(distinct p.user_id) from public.inst_progress p join public.inst_cards c on c.id = p.card_id where c.deck_id = d.id) as learners,
+   368	               (select count(*) from public.inst_progress p join public.inst_cards c on c.id = p.card_id where c.deck_id = d.id and p.done) as mastered,
+   369	               (select count(*) from public.inst_progress p join public.inst_cards c on c.id = p.card_id where c.deck_id = d.id) as started
+   370	          from public.inst_decks d where d.institution_id = inst) dd)
+   371	  ) into result;
+   372	  return result;
+   373	end $$;
+   374	
+   375	grant execute on function public.create_institution(text, text, text, text, text) to authenticated;
+   376	grant execute on function public.join_institution(text, text) to authenticated;
+   377	grant execute on function public.regenerate_join_code(uuid) to authenticated;
+   378	grant execute on function public.set_my_display_name(uuid, text) to authenticated;
+   379	grant execute on function public.inst_leaderboard(uuid) to authenticated;
+   380	grant execute on function public.inst_dashboard(uuid) to authenticated;
+   381	revoke execute on function public.gen_join_code() from public, anon, authenticated;

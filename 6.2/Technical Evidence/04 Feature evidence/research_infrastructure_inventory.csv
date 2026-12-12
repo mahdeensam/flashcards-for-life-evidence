@@ -1,0 +1,11 @@
+item,files,location,content,type
+Research specification,2026-10-29_app-research-feature-spec.docx,Founder research working files: Project_06_App_Research_Features,"Spec v0.1 dated 2026-10-29: 11 capabilities, §8 acceptance tests, §9 compliance items",document
+Protocol and ethics,"Protocol v0.1 and v0.2, ethics forms, registration",Founder research working files: Project_07_Protocol_Ethics_Registration,"Study protocol referenced by the database code (protocol §5.2, §13)",documents
+Research database,supabase/research.sql,"repository, research-mode branch","1,366 non-blank lines added; schemas research and research_private; RLS; randomiser; schedule; consent; delayed test; export","code (local, not deployed)"
+Study client,js/study.js; consent/TEMPLATE-infosheet.html,"repository, research-mode branch",438 non-blank lines,code (local)
+Randomiser and verifier,tools/randomizer.mjs; tools/verify_randomization.mjs; tools/export.mjs,"repository, research-mode branch",196 non-blank lines,code (local)
+Automated tests,tests/*.test.mjs; tests/helpers/db.mjs,"repository, research-mode branch","1,379 non-blank lines; 74 tests; 6 suites",code (local)
+Simulation framework,"dgp.py, power.py, scenarios.py, analyze.py, analyze_real.py, report.py, make_example_export.py",Founder research working files: Project_10_Paper/03_Simulation/code,"1,353 non-blank lines; 660,840 simulated datasets (report.py line 202 → tables/simnumbers.tex)",code (not under version control)
+Companion adherence framework,"sim_core.py, dgp_ext.py, experiments.py, glmm_validate.py, report.py",Founder research working files: Project_10_Paper/06_Companion_Paper_Adherence/code,Extends the data-generating process,code (not under version control)
+Primary analysis code,"primary.R; R/models.R, checks.R, sensitivity.R, io_schema.R; validation/glmer_validation.R",Founder research working files: Project_09_Analysis/analysis,Prespecified R analysis and lme4 cross-check on simulated data,code (not under version control)
+Status documentation,docs/research-mode-STATUS.md; docs/DEPLOY-CHECKLIST.md,"repository, research-mode branch","32 of 34 acceptance criteria done, 2 partial (18 reminders, 19 real browser)",documentation

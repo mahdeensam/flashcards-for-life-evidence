@@ -1,0 +1,11 @@
+component,non_blank_lines_added_vs_a5f4eb0
+Automated tests and test harness,1379
+"Research database (schema, security, randomisation, schedule, test mode, export)",1366
+"Study client (consent, learn, review, timed test, staff tools)",438
+"Randomiser, verifier and export tools",196
+Documentation,192
+Schools module research-mode guards,84
+Research reminders,55
+"Other changes (styles, privacy page, markup)",41
+Continuous integration,16
+Total,3767

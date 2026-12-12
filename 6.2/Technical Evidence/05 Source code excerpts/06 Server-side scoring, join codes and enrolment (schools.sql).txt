@@ -1,0 +1,108 @@
+File:    supabase/schools.sql
+Commit:  a5f4eb0 (main); commits touching this file, oldest first: e24e4ad 2026-10-28
+Lines:   199-300
+Purpose: Points trigger, join-code generation, create and join institution
+Extracted read-only on 2026-12-12 with: git show <commit>:supabase/schools.sql | sed -n '199,300p'
+------------------------------------------------------------------------
+   199	create or replace function public.inst_reviews_score() returns trigger
+   200	language plpgsql security definer set search_path = public as $$
+   201	declare
+   202	  goal int; today date; tz text; done_today int; prog record;
+   203	begin
+   204	  new.created_at := now();
+   205	  select daily_goal, timezone into goal, tz from public.institutions where id = new.institution_id;
+   206	  today := (now() at time zone coalesce(tz, 'UTC'))::date;
+   207	
+   208	  if new.rating = 'goal' then
+   209	    new.card_id := null;
+   210	    select count(*) into done_today from public.inst_reviews
+   211	      where institution_id = new.institution_id and user_id = new.user_id and rating <> 'goal'
+   212	        and (created_at at time zone coalesce(tz, 'UTC'))::date = today;
+   213	    if done_today < goal then raise exception 'Daily goal not reached yet'; end if;
+   214	    if exists (select 1 from public.inst_reviews where institution_id = new.institution_id and user_id = new.user_id
+   215	               and rating = 'goal' and (created_at at time zone coalesce(tz, 'UTC'))::date = today) then
+   216	      raise exception 'Daily goal bonus already earned today';
+   217	    end if;
+   218	    new.points := 25;
+   219	    return new;
+   220	  end if;
+   221	
+   222	  if new.card_id is null or not exists (select 1 from public.inst_cards where id = new.card_id and institution_id = new.institution_id) then
+   223	    raise exception 'Card not found in this institution';
+   224	  end if;
+   225	  -- only reviews of new or due cards earn points (no farming the same card)
+   226	  select * into prog from public.inst_progress where user_id = new.user_id and card_id = new.card_id;
+   227	  if found and (prog.done or (prog.due_at is not null and prog.due_at > now() + interval '1 minute'))
+   228	     and exists (select 1 from public.inst_reviews where user_id = new.user_id and card_id = new.card_id and created_at > now() - interval '20 hours') then
+   229	    new.points := 0;
+   230	  else
+   231	    new.points := case new.rating when 'easy' then 12 when 'good' then 10 when 'hard' then 5 else 2 end;
+   232	  end if;
+   233	  return new;
+   234	end $$;
+   235	drop trigger if exists inst_reviews_score on public.inst_reviews;
+   236	create trigger inst_reviews_score before insert on public.inst_reviews
+   237	  for each row execute function public.inst_reviews_score();
+   238	
+   239	-- ---------------------------------------------------------------
+   240	-- RPCs
+   241	-- ---------------------------------------------------------------
+   242	create or replace function public.gen_join_code() returns text
+   243	language plpgsql volatile set search_path = public as $$
+   244	declare code text; alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+   245	begin
+   246	  loop
+   247	    code := '';
+   248	    for i in 1..6 loop code := code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1); end loop;
+   249	    exit when not exists (select 1 from public.institutions where join_code = code);
+   250	  end loop;
+   251	  return code;
+   252	end $$;
+   253	
+   254	create or replace function public.create_institution(p_name text, p_kind text, p_color text, p_timezone text, p_display_name text)
+   255	returns uuid language plpgsql security definer set search_path = public as $$
+   256	declare new_id uuid; uid uuid := auth.uid();
+   257	begin
+   258	  if uid is null then raise exception 'Not signed in'; end if;
+   259	  if (select count(*) from public.institutions where created_by = uid) >= 10 then raise exception 'You can register up to 10 institutions'; end if;
+   260	  insert into public.institutions (name, kind, color, timezone, created_by, join_code)
+   261	    values (trim(p_name), coalesce(nullif(p_kind, ''), 'school'), coalesce(nullif(p_color, ''), '#7c6cff'), coalesce(nullif(p_timezone, ''), 'UTC'), uid, public.gen_join_code())
+   262	    returning id into new_id;
+   263	  insert into public.institution_members (institution_id, user_id, role, display_name)
+   264	    values (new_id, uid, 'admin', left(trim(coalesce(p_display_name, '')), 60));
+   265	  return new_id;
+   266	end $$;
+   267	
+   268	create or replace function public.join_institution(p_code text, p_display_name text)
+   269	returns uuid language plpgsql security definer set search_path = public as $$
+   270	declare inst uuid; uid uuid := auth.uid();
+   271	begin
+   272	  if uid is null then raise exception 'Not signed in'; end if;
+   273	  select id into inst from public.institutions where join_code = upper(trim(p_code));
+   274	  if inst is null then raise exception 'No institution found with that code'; end if;
+   275	  insert into public.institution_members (institution_id, user_id, role, display_name)
+   276	    values (inst, uid, 'student', left(trim(coalesce(p_display_name, '')), 60))
+   277	    on conflict (institution_id, user_id) do nothing;
+   278	  return inst;
+   279	end $$;
+   280	
+   281	create or replace function public.regenerate_join_code(inst uuid)
+   282	returns text language plpgsql security definer set search_path = public as $$
+   283	declare code text;
+   284	begin
+   285	  if public.inst_role(inst) is distinct from 'admin' then raise exception 'Only admins can do this'; end if;
+   286	  code := public.gen_join_code();
+   287	  update public.institutions set join_code = code where id = inst;
+   288	  return code;
+   289	end $$;
+   290	
+   291	create or replace function public.set_my_display_name(inst uuid, p_name text)
+   292	returns void language sql security definer set search_path = public as $$
+   293	  update public.institution_members set display_name = left(trim(coalesce(p_name, '')), 60)
+   294	   where institution_id = inst and user_id = auth.uid();
+   295	$$;
+   296	
+   297	-- leaderboard: points this week and all time, streak, reviews this week
+   298	create or replace function public.inst_leaderboard(inst uuid)
+   299	returns table (user_id uuid, display_name text, role text, points_week int, points_total int, reviews_week int, streak int)
+   300	language plpgsql stable security definer set search_path = public as $$

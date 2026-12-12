@@ -1,0 +1,12 @@
+date,milestone,detail,evidence
+2024-10-02 to 2024-10-04,School-Bag,Browser study tools including a flashcard self-testing module; 9 commits by Sameer Khan,Git: mahdeensam/schoolbag (private); Section 6.6A
+2026-02-14 to 2026-03-05,GRE Vocab app,"Vocabulary flashcard and practice web app; 45 commits by Sameer Khan",Git: mahdeensam/GRE_vocab
+2026-05-08 to 2026-05-10,IB flashcard app,Investment banking flashcard app (local project files),File dates: ~/Desktop/Archive 01/IB Flashcard App
+2026-06-07,GRE Vocab single-file export,index.html archive later kept in the Flashcards for Life folder; about 11% of offline/index.html lines also appear in it,grevocab-main.zip (untracked in repository folder)
+2026-10-27 13:10 EDT,Flashcards for Life first commit,"Accounts, image cards, concept groups, spaced repetition and email reminders (d637ee0); GitHub repository created 17:10:30 UTC",Git; GitHub API
+2026-10-27,Public-site features,"Deploy workflow, research section, icons, 3D hero, profile editing, mobile fix (6 commits)",Git
+2026-10-28,Schools module,"Institutions, class decks, points, leaderboards, staff dashboard, reminder rules (e24e4ad, 14:40 EDT)",Git; live site serves this commit
+2026-10-29,Branding corrections and FFL-Beta-1 research mode,"13 commits on research-mode branch: research schema, randomiser, tests, export, simulation, study client, CI, docs","Git (local branch, not pushed)"
+2026-10-29,FFL-Beta-1 simulation framework,"7 Python files, 1,353 non-blank lines, created 09:37 to 11:07; 660,840 simulated datasets",File dates; tables/simnumbers.tex
+2026-12-10,a5f4eb0 committed to main,Branding correction re-committed onto main and pushed; deploy step skipped (no Cloudflare token),Git committer date; GitHub Actions run 48688331775
+2026-12-12,Audit test run,npm test: 74 of 74 pass in an isolated copy of research-mode,07 Test results

@@ -1,0 +1,62 @@
+File:    supabase/schema.sql
+Commit:  a5f4eb0 (main); commits touching this file, oldest first: d637ee0 2026-10-27
+Lines:   1-56
+Purpose: Cards table with the five-status constraint, scheduling columns and owner-only RLS policies
+Extracted read-only on 2026-12-12 with: git show <commit>:supabase/schema.sql | sed -n '1,56p'
+------------------------------------------------------------------------
+     1	-- Flashcards for Life: database setup
+     2	-- Run this once in Supabase: Dashboard > SQL Editor > New query > paste > Run.
+     3	-- Safe to run again; it only creates what is missing.
+     4	
+     5	-- ---------------------------------------------------------------
+     6	-- Cards
+     7	-- ---------------------------------------------------------------
+     8	create table if not exists public.cards (
+     9	  id          uuid primary key default gen_random_uuid(),
+    10	  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+    11	  type        text not null default 'word' check (type in ('word', 'question', 'other')),
+    12	  front       text not null default '',
+    13	  back        text not null default '',
+    14	  front_img   text,            -- path inside the card-images bucket
+    15	  back_img    text,
+    16	  notes       text not null default '',
+    17	  groups      text[] not null default '{}',
+    18	  status      text not null default '' check (status in ('', 'learning', 'almost', 'learned', 'confused', 'hard')),
+    19	  created_at  timestamptz not null default now(),
+    20	  updated_at  timestamptz not null default now()
+    21	);
+    22	create index if not exists cards_user_created_idx on public.cards (user_id, created_at);
+    23	
+    24	alter table public.cards enable row level security;
+    25	
+    26	drop policy if exists "cards: read own"   on public.cards;
+    27	drop policy if exists "cards: insert own" on public.cards;
+    28	drop policy if exists "cards: update own" on public.cards;
+    29	drop policy if exists "cards: delete own" on public.cards;
+    30	create policy "cards: read own"   on public.cards for select to authenticated using ((select auth.uid()) = user_id);
+    31	create policy "cards: insert own" on public.cards for insert to authenticated with check ((select auth.uid()) = user_id);
+    32	create policy "cards: update own" on public.cards for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+    33	create policy "cards: delete own" on public.cards for delete to authenticated using ((select auth.uid()) = user_id);
+    34	
+    35	-- ---------------------------------------------------------------
+    36	-- Concept groups (categories)
+    37	-- ---------------------------------------------------------------
+    38	create table if not exists public.groups (
+    39	  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+    40	  name        text not null check (char_length(name) between 1 and 120),
+    41	  created_at  timestamptz not null default now(),
+    42	  primary key (user_id, name)
+    43	);
+    44	
+    45	alter table public.groups enable row level security;
+    46	
+    47	drop policy if exists "groups: read own"   on public.groups;
+    48	drop policy if exists "groups: insert own" on public.groups;
+    49	drop policy if exists "groups: update own" on public.groups;
+    50	drop policy if exists "groups: delete own" on public.groups;
+    51	create policy "groups: read own"   on public.groups for select to authenticated using ((select auth.uid()) = user_id);
+    52	create policy "groups: insert own" on public.groups for insert to authenticated with check ((select auth.uid()) = user_id);
+    53	create policy "groups: update own" on public.groups for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+    54	create policy "groups: delete own" on public.groups for delete to authenticated using ((select auth.uid()) = user_id);
+    55	
+    56	-- Rename a group everywhere it is used (runs with the caller's permissions, so RLS still applies)

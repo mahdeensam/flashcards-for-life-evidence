@@ -1,0 +1,30 @@
+feature,source_files,functions_tables_and_line_numbers,first_commit,date,availability
+"Accounts, sign-in and password reset",js/app.js,"sb.auth.signInWithPassword (line 448), resetPasswordForEmail (line 458); Supabase Auth (external service)",d637ee0,2026-10-27,public
+Two-sided text and image cards,supabase/schema.sql; js/app.js,table public.cards (schema.sql line 8),d637ee0,2026-10-27,public
+Private image storage with signed links,supabase/schema.sql; js/app.js,"storage bucket (schema.sql line 91), owner-only storage policies (lines 100 to 106); createSignedUrls with 24-hour expiry (app.js line 584)",d637ee0,2026-10-27,public
+Concept groups,supabase/schema.sql,"table public.groups (line 38); functions rename_group (line 57), delete_group (line 72)",d637ee0,2026-10-27,public
+Five learning-status labels,supabase/schema.sql; js/app.js,status check constraint (schema.sql line 18); TAGS array (app.js line 23); tagOf(),d637ee0,2026-10-27,public
+Configurable review series and presets,js/app.js; supabase/schema.sql,"DEFAULT_SETTINGS (app.js line 97), PRESETS (line 99), parseSteps(), stepsOf(); table public.user_settings (schema.sql line 122)",d637ee0,2026-10-27,public
+"Recall-responsive progression (Again, Hard, Good, Easy)",js/app.js,nextFor() (line 161); end-of-series stop or repeat (line 166),d637ee0,2026-10-27,public
+Row-level security for personal data,supabase/schema.sql,"RLS enabled on cards, groups, user_settings; owner-only policies (lines 24 to 141)",d637ee0,2026-10-27,public
+Daily email reminders,supabase/functions/review-reminders/index.ts; supabase/reminders_cron.sql,"localNow(), sendDigest(), Deno.serve handler (index.ts lines 45 to 113); hourly cron.schedule (reminders_cron.sql line 12); Resend (external email service)",d637ee0,2026-10-27,public
+Backup export and import,js/app.js,exportBackup() (line 1762),d637ee0,2026-10-27,public
+Deployment workflow,.github/workflows/deploy.yml,GitHub Actions job; deploy step runs only when CLOUDFLARE_API_TOKEN secret is set,fbc7ea6,2026-10-27,repository
+Research section with charts,js/research.js,charts drawn from published studies,1c8aba3,2026-10-27,public
+Profile editing,js/app.js,edit name and profile picture,ac5f8db,2026-10-27,public
+"Schools: institutions, roles and join codes",supabase/schools.sql; js/schools.js,"tables institutions, institution_members (schools.sql lines 7, 27); gen_join_code (line 242), create_institution (254), join_institution (268), regenerate_join_code (281); inst_role, is_inst_member, is_inst_staff (105 to 113)",e24e4ad,2026-10-28,public
+Schools: class decks and class reviews,supabase/schools.sql; js/schools.js,"tables inst_decks, inst_cards, inst_progress, inst_reviews (lines 37 to 74); nextInst() (schools.js line 647); rate() (706)",e24e4ad,2026-10-28,public
+Schools: server-scored points and leaderboard,supabase/schools.sql,inst_reviews_score trigger (line 199); inst_leaderboard (line 298),e24e4ad,2026-10-28,public
+Schools: staff dashboard and CSV export,supabase/schools.sql; js/schools.js,inst_dashboard (schools.sql line 332); tabDash() (schools.js line 493); members CSV export (line 812),e24e4ad,2026-10-28,public
+Schools: announcements and notifications,supabase/schools.sql; js/schools.js,table inst_announcements (line 85); tabNews() (schools.js line 463); updateNotifications() (747),e24e4ad,2026-10-28,public
+Removal of third-party names and sponsor claim,js/fx.js; css/styles.css; index.html,neutral rotating words; sponsor text removed,7a35c3b / a5f4eb0,2026-10-29 (a5f4eb0 committed to main 2026-12-10),main branch; not yet on live site
+Research-mode guards on Schools tables,supabase/schools.sql,"institutions.research_mode, inst_research_guard trigger, restricted member visibility",83bdd15,2026-10-29,research-mode branch (local)
+"Research schema, randomiser, schedule, test mode, export",supabase/research.sql,"research.randomize (line 415), research.make_schedule (450), public.study_review (736), research.export_rows (1154)",ada3815,2026-10-29,research-mode branch (local)
+Reference randomiser and offline verifier,tools/randomizer.mjs; tools/verify_randomization.mjs,recomputes every assignment from the released seed,053e62e,2026-10-29,research-mode branch (local)
+Offline test suite (PGlite),tests/*.test.mjs; tests/helpers/db.mjs,"74 tests, real Postgres in-process",90a0192,2026-10-29,research-mode branch (local)
+Research export script,tools/export.mjs; tests/export.test.mjs,"protocol column order, NA encoding, SHA-256 manifest",78b677a,2026-10-29,research-mode branch (local)
+Synthetic 50-day term simulation,tests/simulation.test.mjs,two simulated sites; independent protocol model; 100% agreement,18f12af,2026-10-29,research-mode branch (local)
+Research reminders,supabase/functions/review-reminders/index.ts; research.ts,"Spaced-only counts, reminder events logged",6fe4466,2026-10-29,research-mode branch (local)
+Study client,js/study.js,"consent gate, Learn, scheduled review, free study, timed test, withdrawal, staff tools",638af8e,2026-10-29,research-mode branch (local)
+Continuous integration,.github/workflows/test.yml,runs the offline suite on push and pull request,8de74c1,2026-10-29,research-mode branch (local)
+Status and deploy documentation,docs/research-mode-STATUS.md; docs/DEPLOY-CHECKLIST.md,"34 acceptance criteria, 12 compliance items, staging checklist",c15456f,2026-10-29,research-mode branch (local)
