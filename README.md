@@ -10,6 +10,7 @@ Live platform: https://flashcards-for-life.pages.dev
 |---|---|
 | 6.1 | [Product Overview, Scientific Foundations and Educational Applications (PDF)](<6.1/6.1 Flashcards for Life - Product Overview, Scientific Foundations and Educational Applications.pdf>) · [Word](<6.1/6.1 Flashcards for Life - Product Overview, Scientific Foundations and Educational Applications.docx>) |
 | 6.2 | [Original Intellectual Contributions, Software Authorship and Technical Leadership (PDF)](<6.2/6.2 Flashcards for Life - Original Intellectual Contributions, Software Authorship and Technical Leadership.pdf>) · [Word](<6.2/6.2 Flashcards for Life - Original Intellectual Contributions, Software Authorship and Technical Leadership.docx>) |
+| 6.2.2 | [Links and Sources (PDF)](<6.2/6.2.2 Flashcards for Life - Links and Sources.pdf>) · [Word](<6.2/6.2.2 Flashcards for Life - Links and Sources.docx>) |
 
 ## Technical evidence for Section 6.2
 
